@@ -210,7 +210,15 @@ try {
   await host({ type: 'commentResult', requestId: failed.requestId, ok: false, error: 'fixture failed' });
   assert.equal(await normalDraft.inputValue(), 'retryable draft');
   assert.equal(await draftHighlight(), 'con');
-  await normalDraft.press('Escape');
+  const expectEscapeKeepsDraft = async (input, value) => {
+    await input.press('Escape');
+    assert.equal(await input.count(), 1, 'Escape must not close a focused comment composer');
+    assert.equal(await input.inputValue(), value);
+    assert.equal(await isFocused(input), true);
+  };
+  await expectEscapeKeepsDraft(normalDraft, 'retryable draft');
+  assert.equal(await draftHighlight(), 'con');
+  await normalCancel.click();
   assert.equal(await draftHighlight(), '');
   assert.equal(await normalDraft.count(), 0);
 
@@ -224,7 +232,22 @@ try {
   await render();
   await page.getByRole('button', { name: '全文评论' }).click();
   assert.equal(await draftHighlight(), '');
+  await normalDraft.fill('document draft');
+  await expectEscapeKeepsDraft(normalDraft, 'document draft');
   await normalCancel.click();
+
+  const thread = page.locator('#sidebar .mdc-card[data-thread-id="b"]');
+  const reply = thread.locator('.mdc-reply');
+  await reply.fill('reply draft');
+  await expectEscapeKeepsDraft(reply, 'reply draft');
+  await reply.fill('');
+  await thread.locator('[data-act="editComment"]').click();
+  const edit = thread.locator('.mdc-edit-input');
+  await edit.fill('unsaved edit');
+  await expectEscapeKeepsDraft(edit, 'unsaved edit');
+  await thread.locator('[data-act="editCancel"]').click();
+  assert.equal(await edit.count(), 0);
+  assert.equal(await thread.locator('.mdc-body').innerText(), 'reply');
   assert.equal(await page.locator('#content mark.mdc-hl').count(), 3);
 
   const previewTable = page.locator('#content .mdc-table-view');
@@ -303,7 +326,10 @@ try {
   await selectAcrossCells();
   await opened.getByRole('button', { name: '💬 评论', exact: true }).click();
   await draft.fill('retain on exit');
-  await draft.press('Escape');
+  await expectEscapeKeepsDraft(draft, 'retain on exit');
+  assert.equal(await opened.count(), 1);
+  assert.equal(await draftHighlight(), 'selected\nsecond');
+  await opened.getByRole('button', { name: '关闭全屏表格' }).press('Escape');
   assert.equal(await opened.count(), 0);
   assert.equal(await page.locator('#sidebar #sidebar-draft textarea').inputValue(), 'retain on exit');
   assert.equal(await draftHighlight(), 'selected\nsecond');

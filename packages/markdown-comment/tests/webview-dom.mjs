@@ -179,6 +179,12 @@ try {
   await tick();
   assert.equal(query('#sidebar-draft .mdc-draft'), docDraft, 'source render preserves document draft');
   assert.equal(document.querySelectorAll('#sidebar-draft .mdc-attachment-tile').length, 2);
+  const docInput = query('.mdc-draft-input');
+  docInput.focus();
+  docInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(query('#sidebar-draft .mdc-draft'), docDraft, 'Escape preserves an attachment-only draft');
+  assert.equal(document.activeElement, docInput);
+  assert.equal(document.querySelectorAll('#sidebar-draft .mdc-attachment-tile').length, 2);
   click('#sidebar-draft [data-act="submit"]');
   const pendingDraft = query('#sidebar-draft .mdc-draft');
   query('.mdc-draft-input').dispatchEvent(
