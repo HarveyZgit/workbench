@@ -39,6 +39,7 @@ jobs:
           | alpha beta | gamma delta |
           FIXTURE
           printf '%s\n' '{"workbench.startupEditor":"none","update.mode":"none","extensions.autoUpdate":false,"extensions.autoCheckUpdates":false,"telemetry.telemetryLevel":"off","security.workspace.trust.enabled":false,"window.restoreWindows":"none"}' >"$root/user/User/settings.json"
+          printf '%s\n' '[{"key":"f8","command":"markdown-comment.open-preview"}]' >"$root/user/User/keybindings.json"
           export HOME="$root/home" MARKDOWN_COMMENT_STORAGE_DIR="$root/store"
           "$root/vscode/bin/code" --version
           "$root/vscode/bin/code" --no-sandbox --user-data-dir "$root/user" --extensions-dir "$root/extension" --install-extension "$root/release.vsix" --force

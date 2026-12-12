@@ -3,20 +3,19 @@ const { chromium } = require('playwright');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
  const browser = await chromium.connectOverCDP('http://127.0.0.1:9321');
+ let page;
  try {
-  const page = browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('workbench'));
+  page = browser.contexts().flatMap(c=>c.pages()).find(p=>p.url().includes('workbench'));
   assert.ok(page, browser.contexts().flatMap(c=>c.pages()).map(p=>p.url()).join(','));
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', e=>errors.push(e.message));
-  const palette = async name => {
-    await page.keyboard.press('F1');
-    const input=page.locator('.quick-input-widget input');
-    await input.fill('>'+name);
-    await page.locator('.quick-input-list .monaco-list-row').filter({hasText:name}).first().waitFor({state:'visible'});
-    await input.press('Enter');
-  };
-  await palette('Markdown Comment：打开评论预览');
+  await page.bringToFront();
+  const ready=page.locator('.monaco-editor .view-line').filter({hasText:'Esc verification fixture'}).first();
+  await ready.waitFor({state:'visible',timeout:25000});
+  await ready.click();
+  console.log('Fixture open in native VS Code editor');
+  await page.keyboard.press('F8'); // Dedicated user keybinding in the disposable profile.
   let preview;
   for (let i=0;i<45;i++) {
     for (const frame of page.frames()) {
@@ -76,5 +75,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await draft.waitFor({state:'detached'});
   await page.screenshot({path: 'desktop-test.png'});
   console.log('PASS: fullscreen Esc preserves draft in place; outside input still closes fullscreen and returns draft');
+ } catch(e) {
+  if(page) {
+    console.error('Workbench title:',await page.title().catch(()=>'(unavailable)'));
+    console.error('Visible workbench text:',(await page.locator('body').innerText({timeout:2500}).catch(()=>'' )).slice(0,1600));
+    await page.screenshot({path:'desktop-test.png',timeout:3000}).catch(()=>{});
+  }
+  throw e;
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
