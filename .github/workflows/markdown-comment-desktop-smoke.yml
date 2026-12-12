@@ -1,0 +1,68 @@
+name: Markdown Comment 1.8.2 desktop verification
+on:
+  push:
+    branches:
+      - test/markdown-comment-1.8.2-desktop
+permissions:
+  contents: read
+jobs:
+  vscode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install exact released VSIX and open real desktop VS Code
+        shell: bash
+        env:
+          ELECTRON_DISABLE_SECURITY_WARNINGS: 'true'
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/markdown-comment-1.8.2"
+          mkdir -p "$root"/{home,extension,user/User,store,project,vscode}
+          curl -fsSL --retry 2 https://github.com/HarveyZgit/workbench/releases/download/markdown-comment-v1.8.2/vscode-markdown-comment-1.8.2.vsix -o "$root/release.vsix"
+          printf '%s  %s\n' aa950897540242b53abbb37e8cfc81957bc91161ded0f359fbc460ef40b6c44b "$root/release.vsix" | sha256sum -c -
+          curl -fsSL --retry 2 https://update.code.visualstudio.com/1.150.0/linux-x64/stable -o "$root/vscode.tar.gz"
+          tar xzf "$root/vscode.tar.gz" -C "$root/vscode" --strip-components=1
+          npm install --prefix "$root" --no-audit --no-fund playwright@1.65.1
+          cat >"$root/project/esc.md" <<'FIXTURE'
+          # Esc verification fixture
+
+          Select these words for a draft.
+
+          | First | Second |
+          | --- | --- |
+          | alpha beta | gamma delta |
+          FIXTURE
+          printf '%s\n' '{"workbench.startupEditor":"none","update.mode":"none","extensions.autoUpdate":false,"extensions.autoCheckUpdates":false,"telemetry.telemetryLevel":"off","security.workspace.trust.enabled":false,"window.restoreWindows":"none"}' >"$root/user/User/settings.json"
+          export HOME="$root/home" MARKDOWN_COMMENT_STORAGE_DIR="$root/store"
+          "$root/vscode/bin/code" --version
+          "$root/vscode/bin/code" --no-sandbox --user-data-dir "$root/user" --extensions-dir "$root/extension" --install-extension "$root/release.vsix" --force
+          "$root/vscode/bin/code" --no-sandbox --user-data-dir "$root/user" --extensions-dir "$root/extension" --list-extensions --show-versions | grep -Fx 'harveyz.vscode-markdown-comment@1.8.2'
+          cmp "$root/extension/harveyz.vscode-markdown-comment-1.8.2/dist/webview.js" <(unzip -p "$root/release.vsix" extension/dist/webview.js)
+          cp scripts/markdown-comment-desktop.cjs "$root/test.cjs"
+          xvfb-run -a -s '-screen 0 1440x960x24' bash -euo pipefail -c '
+            root="$1"
+            "$root/vscode/code" --no-sandbox --disable-gpu --user-data-dir "$root/user" --extensions-dir "$root/extension" --disable-workspace-trust --skip-welcome --skip-release-notes --remote-debugging-port=9321 "$root/project/esc.md" >"$root/vscode.log" 2>&1 &
+            pid=$!
+            trap '\''kill "$pid" 2>/dev/null || true'\'' EXIT
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:9321/json/list 2>/dev/null | grep -q workbench; then break; fi
+              kill -0 "$pid"
+              sleep 1
+            done
+            node "$root/test.cjs"
+          ' bash "$root" || { tail -120 "$root/vscode.log"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: markdown-comment-desktop-evidence
+          path: |
+            desktop-test.png
+            ${{ runner.temp }}/markdown-comment-1.8.2/vscode.log
+          retention-days: 7
+          if-no-files-found: ignore
