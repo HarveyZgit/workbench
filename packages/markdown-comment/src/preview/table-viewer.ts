@@ -149,7 +149,10 @@ function wireTableControls(
       if (event.key === 'Escape' && isActive() && !event.isComposing) {
         event.preventDefault();
         event.stopPropagation();
-        close();
+        // Block the native dialog dismissal too, so the draft keeps its focus.
+        if (!(event.target instanceof HTMLTextAreaElement && view.footer.contains(event.target))) {
+          close();
+        }
       }
     },
     true,

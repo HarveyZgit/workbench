@@ -808,9 +808,6 @@ draftEl?.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
     e.preventDefault();
     submitDraft();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    closeDraft();
   }
 });
 
@@ -1373,7 +1370,7 @@ function submitReply(input: HTMLTextAreaElement, id: string): void {
   }
 }
 
-// 行内编辑已发出的评论：把 .mdc-body 换成可编辑表单（Cmd/Ctrl+回车 保存，Esc 取消）。
+// 行内编辑已发出的评论：把 .mdc-body 换成可编辑表单（Cmd/Ctrl+回车 保存）。
 function enterEdit(cmt: HTMLElement): void {
   if (cmt.querySelector('.mdc-edit')) {
     return; // 已在编辑态
@@ -1502,16 +1499,13 @@ sidebar?.addEventListener('keydown', (e) => {
     }
     return;
   }
-  // 编辑：回车换行，Cmd/Ctrl+回车 保存，Esc 取消。
-  if (target.classList.contains('mdc-edit-input')) {
+  // 编辑：回车换行，Cmd/Ctrl+回车 保存。
+  if (cmdEnter && target.classList.contains('mdc-edit-input')) {
     const cmt = target.closest<HTMLElement>('.mdc-cmt');
     const card = target.closest<HTMLElement>('.mdc-card');
-    if (cmdEnter && cmt && card) {
+    if (cmt && card) {
       e.preventDefault();
       saveEdit(cmt, card.getAttribute('data-thread-id') ?? '');
-    } else if (e.key === 'Escape' && cmt) {
-      e.preventDefault();
-      exitEdit(cmt);
     }
   }
 });
